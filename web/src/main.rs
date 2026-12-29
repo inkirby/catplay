@@ -109,16 +109,47 @@ fn serve(socket: TcpStream, tls: Arc<ServerConfig>) -> Result<(), Box<dyn std::e
     }
     Ok(())
 }
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    std::env::set_current_dir("/persist")?;
-    let config =
+const IDENTITY: &str = "aurora-tls.pem";
+
+fn tls_config(dir: &Path) -> Result<ServerConfig, Box<dyn std::error::Error>> {
+    let crt = dir.join("web.crt");
+    let key = dir.join("web.pem");
+    let bundle = dir.join(IDENTITY);
+    let regular = |path: &Path| -> io::Result<bool> {
+        match path.symlink_metadata() {
+            Ok(meta) if meta.is_file() => Ok(true),
+            Ok(_) => Err(io::ErrorKind::InvalidData.into()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(e),
+        }
+    };
+    let (cert_path, key_path) = match (regular(&crt)?, regular(&key)?) {
+        (true, true) => (crt, key),
+        (false, false) => {
+            if !regular(&bundle)? {
+                // Publish both PEM blocks together so power loss cannot split the pair.
+                let identity = rcgen::generate_simple_self_signed(vec!["192.168.50.2".to_owned()])?;
+                let pem = identity.cert.pem() + &identity.signing_key.serialize_pem();
+                settings::replace(dir, IDENTITY, &pem)?;
+            }
+            (bundle.clone(), bundle)
+        }
+        _ => return Err("Incomplete device TLS identity".into()),
+    };
+    Ok(
         ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_safe_default_protocol_versions()?
             .with_no_client_auth()
             .with_single_cert(
-                vec![rustls::pki_types::CertificateDer::from_pem_file("web.crt")?],
-                rustls::pki_types::PrivateKeyDer::from_pem_file("web.pem")?,
-            )?;
+                vec![rustls::pki_types::CertificateDer::from_pem_file(cert_path)?],
+                rustls::pki_types::PrivateKeyDer::from_pem_file(key_path)?,
+            )?,
+    )
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    std::env::set_current_dir("/persist")?;
+    let config = tls_config(Path::new("."))?;
     let tls = Arc::new(config);
     loop {
         if let Ok(listener) = TcpListener::bind(HOST) {
@@ -133,6 +164,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 mod tests {
     use super::*;
     use std::fs;
+    #[test]
+    fn first_boot_reuses_private_identity_and_respects_manual_credentials() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("aurora-tls-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let bundle = root.join(IDENTITY);
+        tls_config(&root).unwrap();
+        assert_eq!(
+            bundle.metadata().unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        let first = fs::read(&bundle).unwrap();
+        tls_config(&root).unwrap();
+        assert!(fs::read(&bundle).unwrap() == first);
+        let other = root.join("other");
+        fs::create_dir(&other).unwrap();
+        tls_config(&other).unwrap();
+        assert!(fs::read(other.join(IDENTITY)).unwrap() != first);
+        fs::write(&bundle, b"broken").unwrap();
+        assert!(tls_config(&root).is_err());
+        assert_eq!(fs::read(&bundle).unwrap(), b"broken");
+        fs::remove_file(&bundle).unwrap();
+        let manual = rcgen::generate_simple_self_signed(vec!["192.168.50.2".into()]).unwrap();
+        let cert = manual.cert.pem();
+        fs::write(root.join("web.crt"), &cert).unwrap();
+        assert!(tls_config(&root).is_err());
+        fs::write(root.join("web.pem"), manual.signing_key.serialize_pem()).unwrap();
+        tls_config(&root).unwrap();
+        assert!(!bundle.exists());
+        assert_eq!(fs::read_to_string(root.join("web.crt")).unwrap(), cert);
+        fs::remove_dir_all(root).unwrap();
+    }
     struct Mock(io::Cursor<Vec<u8>>, Vec<u8>);
     impl Read for Mock {
         fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {

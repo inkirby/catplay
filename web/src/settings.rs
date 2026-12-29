@@ -59,7 +59,7 @@ pub fn read(dir: &Path) -> io::Result<String> {
         _ => Err(io::ErrorKind::InvalidData.into()),
     }
 }
-fn replace(dir: &Path, name: &str, data: &str) -> io::Result<()> {
+pub(super) fn replace(dir: &Path, name: &str, data: &str) -> io::Result<()> {
     let tmp = dir.join(format!(".{name}.{}", std::process::id()));
     let mut f = OpenOptions::new()
         .write(true)
