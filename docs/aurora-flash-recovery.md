@@ -35,8 +35,8 @@ Use Python 3.12, pipx, libusb and the complete matching `v821b-aic8800d80` tools
 umask 077
 TOOLS="$HOME/Downloads/v821b-aic8800d80/tools"
 OTA="$PWD/v821b-aic8800d80-plus.1.0-beta.1.c2aota"
-OTA_SHA=5a90b1ce59863b7e5abb41e0f27951dcc82eb0b1e7284cc6427a94356a39b0ab
-KERNEL_SHA=9c71cb40272c2dbe36e3642c4d5a0f279fa7992354ba1b723b73cac175b07705
+OTA_SHA=7430bff19e427029b1a81e5f6cfcf03eb6bb5ea9407c15885a8251ca5850f0b9
+KERNEL_SHA=e6f45ac0a8639890c68553480d1377333cf5e1fefb28148e7369196a5b3d311b
 plus_sha() { shasum -a 256 "$1" | awk '{print $1}'; }
 plus_check_build() { [[ -f "$OTA" && "$(plus_sha "$OTA")" == "$OTA_SHA" ]]; }
 shasum -a 256 -c SHA256SUMS && plus_check_build && echo "Beta OTA OK"
