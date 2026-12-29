@@ -33,7 +33,7 @@ use crate::{
     },
 };
 
-use super::audio_info::filter_audio_sample_rates;
+use super::audio_info::{filter_audio_sample_rates, vehicle_pcm};
 
 fn alert_requires_stereo(formats: &[AudioFormatStruct]) -> bool {
     let output = formats
@@ -42,6 +42,26 @@ fn alert_requires_stereo(formats: &[AudioFormatStruct]) -> bool {
         .filter_map(|f| f.audio_output_formats)
         .fold(AudioFormat::empty(), |all, f| all | f);
     output.contains(AudioFormat::PCM_48000_STEREO) && !output.contains(AudioFormat::PCM_48000_MONO)
+}
+
+fn needs_stereo(
+    formats: &[AudioFormatStruct],
+    stream: StreamType,
+    kind: AudioType,
+    pcm: AudioFormat,
+    duplex: bool,
+) -> bool {
+    if duplex || pcm != AudioFormat::PCM_48000_MONO {
+        return false;
+    }
+    match (stream, kind) {
+        (StreamType::MainAudio, AudioType::Alert) => alert_requires_stereo(formats),
+        (StreamType::AltAudio, _) => {
+            let output = vehicle_pcm(formats, stream, Some(kind));
+            output.contains(AudioFormat::PCM_48000_STEREO) && !output.contains(AudioFormat::PCM_48000_MONO)
+        }
+        _ => false,
+    }
 }
 
 pub struct CarManager {
@@ -434,12 +454,9 @@ impl CarManager {
                 response,
             } => {
                 let tx = self.car_state.clone();
-                let alert_stereo = !duplex
-                    && stream_type == StreamType::MainAudio
-                    && audio_type == AudioType::Alert
-                    && AudioFormat::try_from(pcm_format).ok() == Some(AudioFormat::PCM_48000_MONO)
-                    && alert_requires_stereo(&tx.info_cached().audio_formats);
-                let fut = AudioProxyUtil::open_audio(tx, latency, stream_type, audio_type, audio_format, pcm_format, duplex, alert_stereo);
+                let upmix = AudioFormat::try_from(pcm_format)
+                    .is_ok_and(|pcm| needs_stereo(&tx.info_cached().audio_formats, stream_type, audio_type, pcm, duplex));
+                let fut = AudioProxyUtil::open_audio(tx, latency, stream_type, audio_type, audio_format, pcm_format, duplex, upmix);
                 self.tx_queue.push_back(
                     async move {
                         // Audio setup may fail, but don't treat it as full sanity error - let iPhone decide what it wants to do next
@@ -767,6 +784,34 @@ fn proxy_type(cmd: &Command) -> ProxyType {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn alt_audio_uses_matching_vehicle_capabilities_after_decode() {
+        let mut entry = AudioFormatStruct {
+            stream_type: StreamType::AltAudio,
+            audio_type: Some(AudioType::Compatibility),
+            audio_input_formats: None,
+            audio_output_formats: Some(AudioFormat::PCM_44100_STEREO | AudioFormat::PCM_48000_STEREO),
+        };
+        let mono = AudioFormat::PCM_48000_MONO;
+        let alt = |formats: &[AudioFormatStruct], pcm, duplex| {
+            needs_stereo(formats, StreamType::AltAudio, AudioType::Default, pcm, duplex)
+        };
+        let fallback = entry.clone();
+        assert!(alt(std::slice::from_ref(&fallback), mono, false));
+        entry.audio_type = Some(AudioType::Default);
+        let car = [entry.clone(), fallback.clone()];
+        assert!(alt(&car, mono, false));
+        assert!(!alt(&car, mono, true));
+        assert!(!alt(&car, AudioFormat::PCM_48000_STEREO, false));
+        assert!(!alt(&car, AudioFormat::PCM_44100_MONO, false));
+        assert!(!alt(&[], mono, false));
+        entry.audio_output_formats = Some(AudioFormat::PCM_44100_STEREO);
+        assert!(!alt(&[entry.clone(), fallback], mono, false));
+        entry.audio_output_formats = Some(mono);
+        assert!(!alt(&[car[0].clone(), entry], mono, false));
+        assert!(!needs_stereo(&car, StreamType::MainAudio, AudioType::Media, mono, false));
+    }
 
     #[test]
     fn only_upmix_when_alert_requires_48k_stereo() {

@@ -19,7 +19,7 @@ struct ProxyState {
     playing: bool,
     recorder_ready: bool,
     stopped: bool,
-    alert_stereo: bool,
+    upmix: bool,
 }
 
 fn transfer_stereo(destination: &mut RingProducer<i16>, source: &mut RingConsumer<i16>) -> usize {
@@ -78,12 +78,12 @@ impl ProxyShared {
             control,
             playing,
             recorder_ready,
-            alert_stereo,
+            upmix,
             ..
         } = &mut *state;
         if let (Some(source), Some(destination), Some(control)) = (source, destination, control) {
             if *playing && *recorder_ready {
-                let transferred = if *alert_stereo {
+                let transferred = if *upmix {
                     transfer_stereo(destination, source)
                 } else {
                     destination.transfer_from(source)
@@ -109,10 +109,10 @@ pub struct PcmProxyPlayer {
 }
 
 impl PcmProxyPlayer {
-    pub fn pair(alert_stereo: bool) -> (PcmProxyPlayer, PcmProxyRecorder) {
+    pub fn pair(upmix: bool) -> (PcmProxyPlayer, PcmProxyRecorder) {
         let shared = Arc::new(ProxyShared {
             state: Mutex::new(ProxyState {
-                alert_stereo,
+                upmix,
                 ..Default::default()
             }),
             ..Default::default()

@@ -21,17 +21,17 @@ impl AudioProxyUtil {
         audio_format: AudioFormat,
         pcm_format: AudioStreamBasicDescription,
         duplex: bool,
-        alert_stereo: bool,
+        upmix: bool,
     ) -> RtspResult<(AudioPlayerBox<i16>, Option<AudioRecorderBox<i16>>)> {
         let pcm = AudioFormat::try_from(pcm_format).map_err(|_| RtspError::Unknown)?;
-        let output = if alert_stereo { AudioFormat::PCM_48000_STEREO } else { pcm };
+        let output = if upmix { AudioFormat::PCM_48000_STEREO } else { pcm };
         info!(
             "Audio SETUP {stream_type:?}/{audio_type:?} input={audio_format:?} decoded={pcm:?} vehicle={output:?} duplex={duplex}"
         );
 
         // Open a proxy audio stream towards the car
 
-        let audio_pair = PcmProxyPlayer::pair(alert_stereo);
+        let audio_pair = PcmProxyPlayer::pair(upmix);
         let mut mic_player = None;
         let mut pending_mic = None;
 

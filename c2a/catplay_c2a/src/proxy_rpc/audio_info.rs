@@ -3,6 +3,22 @@ use catplay_carplay::{
     msg::{AudioFormat, AudioFormatStruct, AudioType, StreamType},
 };
 
+pub(super) fn vehicle_pcm(car: &[AudioFormatStruct], stream_type: StreamType, audio_type: Option<AudioType>) -> AudioFormat {
+    // Prefer the specific audio type, then legacy catch-all capabilities,
+    // then Compatibility when the car does not advertise that audio type.
+    let audio_type = [audio_type, None, Some(AudioType::Compatibility)]
+        .into_iter()
+        .find(|audio_type| {
+            car.iter()
+                .any(|other| other.stream_type == stream_type && other.audio_type == *audio_type)
+        });
+    car
+        .iter()
+        .filter(|other| other.stream_type == stream_type && Some(other.audio_type) == audio_type)
+        .filter_map(|other| other.audio_output_formats)
+        .fold(AudioFormat::empty(), |formats, other| formats | other)
+}
+
 /// The proxy decodes to PCM without resampling. Advertise 44.1/48 kHz only
 /// where the car can consume PCM at that rate, including for compressed input.
 pub(super) fn filter_audio_sample_rates(iphone: &mut [AudioFormatStruct], car: &[AudioFormatStruct]) {
@@ -12,19 +28,7 @@ pub(super) fn filter_audio_sample_rates(iphone: &mut [AudioFormatStruct], car: &
             StreamType::MainHighAudio => StreamType::MainAudio,
             stream_type => stream_type,
         };
-        // Prefer the specific audio type, then legacy catch-all capabilities,
-        // then Compatibility when the car does not advertise that audio type.
-        let audio_type = [entry.audio_type, None, Some(AudioType::Compatibility)]
-            .into_iter()
-            .find(|audio_type| {
-                car.iter()
-                    .any(|other| other.stream_type == stream_type && other.audio_type == *audio_type)
-            });
-        let pcm = car
-            .iter()
-            .filter(|other| other.stream_type == stream_type && Some(other.audio_type) == audio_type)
-            .filter_map(|other| other.audio_output_formats)
-            .fold(AudioFormat::empty(), |formats, other| formats | other);
+        let pcm = vehicle_pcm(car, stream_type, entry.audio_type);
 
         if let Some(formats) = entry.audio_output_formats.as_mut() {
             for format in *formats {
