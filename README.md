@@ -1,6 +1,6 @@
 # CatPlay Aurora Edition
 
-[Beta release notes](docs/aurora-release.md) · [Hardware requirements](docs/aurora-hardware.md)
+[Beta release notes](docs/aurora-release.md) · [Flash and recovery](docs/aurora-flash-recovery.md) · [Hardware requirements](docs/aurora-hardware.md)
 
 This branch targets LY6238 with V821B and AIC8800D80 only. The device lists and downloads below refer to upstream CatPlay.
 

@@ -2,6 +2,8 @@
 
 **Pre-release · Hardware validation pending.** Based on CatPlay `e1cf6b0`. Back up your device and confirm that you can enter USB recovery before installing this kernel-only update. Preserve the persist partition.
 
+Read the [Beta 1 flash and recovery guide](aurora-flash-recovery.md) before connecting the dongle. Follow the macOS steps to verify the OTA, back up all partitions and check the write before rebooting.
+
 ## Hardware
 
 The only target for this beta is the **Carlinkit Mini Ultra 3 LY6238** with Allwinner V821B, AIC8800D80 Wi-Fi and 16 MiB SPI NOR, running the matching CatPlay firmware. Check the board, radio, storage layout and existing firmware before installation. If any of these are unknown, stop and confirm the hardware first. A product name or Wi-Fi chipset alone cannot identify a compatible image.
