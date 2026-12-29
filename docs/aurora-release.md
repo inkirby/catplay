@@ -26,6 +26,8 @@ Connect to the dongle's Wi-Fi and open https://192.168.50.2:8443 to adjust start
 
 ## Known issues
 
+- **Navigation voice guidance** — CarPlay may disconnect when spoken directions play. Try muting voice guidance in the navigation app.
+- **Dongle LED** — The status LED may stay off even while CarPlay is connected. Check the car display for connection status.
 - **Now Playing metadata** — The car may show missing track details or an incorrect playback status. Check CarPlay for both.
 - **Call state and steering-wheel controls** — The car may not show calls or let you answer or hang up from the wheel. Use CarPlay’s call controls or tap the green clock if the banner is missing.
 
