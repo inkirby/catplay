@@ -216,6 +216,7 @@ impl CarManager {
         }
 
         if let Some(err) = self.tx_closed.clone() {
+            warn!("Vehicle RTSP session closed: {err}");
             return Err(err)?;
         }
 
@@ -226,6 +227,7 @@ impl CarManager {
         if let Some(tx_current) = self.tx_current.as_mut()
             && let Some(Err(err)) = tx_current.as_ref()
         {
+            warn!("Vehicle RTSP command failed: {err}");
             return Err(CarManagerError::CarFailedToRespond(err.clone()));
         }
 
@@ -471,7 +473,7 @@ impl CarManager {
     }
 
     pub fn on_peer_disconnect(&mut self) {
-        debug!("iPhone gone?");
+        info!("iPhone session ended; vehicle RTSP closed={}", self.tx_closed.is_some());
         if let Some(peer) = self.iphone_peer.take() {
             // If iPhone happened to disconnect while we were proxying commands
             // treat this as a hard sanity error

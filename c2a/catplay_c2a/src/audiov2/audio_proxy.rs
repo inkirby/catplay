@@ -6,7 +6,7 @@ use catplay_carplay::{
     msg::{AudioFormat, AudioType, StreamType},
     rtsp_frame::{RtspError, RtspResult},
 };
-use log::{debug, error};
+use log::{error, info};
 
 use crate::proxy::pcm_proxy::PcmProxyPlayer;
 
@@ -23,15 +23,11 @@ impl AudioProxyUtil {
         duplex: bool,
         alert_stereo: bool,
     ) -> RtspResult<(AudioPlayerBox<i16>, Option<AudioRecorderBox<i16>>)> {
-        debug!(
-            "Starting stream {stream_type:?} with {audio_format:?}; mapped pcm is {:?}",
-            AudioFormat::try_from(pcm_format)
+        let pcm = AudioFormat::try_from(pcm_format).map_err(|_| RtspError::Unknown)?;
+        let output = if alert_stereo { AudioFormat::PCM_48000_STEREO } else { pcm };
+        info!(
+            "Audio SETUP {stream_type:?}/{audio_type:?} input={audio_format:?} decoded={pcm:?} vehicle={output:?} duplex={duplex}"
         );
-        let audio_format = if alert_stereo {
-            AudioFormat::PCM_48000_STEREO
-        } else {
-            AudioFormat::try_from(pcm_format).map_err(|_| RtspError::Unknown)?
-        };
 
         // Open a proxy audio stream towards the car
 
@@ -62,7 +58,7 @@ impl AudioProxyUtil {
         let guard_fut = car.setup_audio(
             pcm_latency,
             stream_type,
-            audio_format,
+            output,
             audio_type,
             mic_player,
             Box::new(audio_pair.1),
@@ -70,7 +66,8 @@ impl AudioProxyUtil {
 
         let guard = guard_fut
             .await // blocks RTSP thread with a 2s timeout
-            .inspect_err(|err| error!("Failed to setup audio transmitter? {err}"))?;
+            .inspect_err(|err| error!("Vehicle audio SETUP failed {stream_type:?}/{audio_type:?}: {err}"))?;
+        info!("Vehicle audio SETUP accepted {stream_type:?}/{audio_type:?}");
         player_guard.lock().unwrap().replace(guard);
 
         Ok((Box::new(audio_pair.0), pending_mic))
