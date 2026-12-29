@@ -1,4 +1,4 @@
-# Aurora Edition hardware scope
+# CatPlay Plus hardware scope
 
 | Identification | Firmware machine | Architecture | Status |
 | --- | --- | --- | --- |

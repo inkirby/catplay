@@ -1,11 +1,11 @@
-# CatPlay Aurora Edition
+# CatPlay Plus
 
 [Beta release notes](docs/aurora-release.md) · [Flash and recovery](docs/aurora-flash-recovery.md) · [Hardware requirements](docs/aurora-hardware.md)
 
 This branch targets LY6238 with V821B and AIC8800D80 only. The device lists and downloads below refer to upstream CatPlay.
 
 > [!WARNING]
-> [Aurora Web Config](web/README.md) has **no password or user authentication**. It generates a self-signed certificate on first start unless one is already provisioned. Anyone who can reach the HTTPS service can change startup delay and Wi-Fi channel or reboot the device. Use it only on a trusted network while parked. Restarting disconnects CarPlay. A channel change may require USB recovery.
+> [CatPlay Plus Web Config](web/README.md) has **no password or user authentication**. It generates a self-signed certificate on first start unless one is already provisioned. Anyone who can reach the HTTPS service can change startup delay and Wi-Fi channel or reboot the device. Use it only on a trusted network while parked. Restarting disconnects CarPlay. A channel change may require USB recovery.
 
 ---
 

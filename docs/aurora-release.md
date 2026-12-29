@@ -1,6 +1,8 @@
-# CatPlay Aurora Edition 1.0 Beta 1
+# CatPlay Plus 1.0 Beta 1
 
 **Pre-release · Hardware validation pending.** Based on CatPlay `e1cf6b0`. Back up your device and confirm that you can enter USB recovery before installing this kernel-only update. Preserve the persist partition.
+
+Use **Wizard+** (`wizard-plus.py`) for a verified backup and kernel-only update on macOS.
 
 Read the [Beta 1 flash and recovery guide](aurora-flash-recovery.md) before connecting the dongle. Follow the macOS steps to verify the OTA, back up all partitions and check the write before rebooting.
 
@@ -29,4 +31,4 @@ Connect to the dongle's Wi-Fi and open https://192.168.50.2:8443 to adjust start
 
 ## Feedback
 
-Report the board identifier, CatPlay version, iOS version, Aurora version and steps to reproduce. Remove personal details, device identifiers and credentials before sharing logs or screenshots. Never attach flash backups, pairing data or private keys.
+Report the board identifier, CatPlay version, iOS version, head unit software version and steps to reproduce. Remove personal details, device identifiers and credentials before sharing logs or screenshots. Never attach flash backups, pairing data or private keys.

@@ -1,4 +1,4 @@
-# Aurora Web Config · Beta 1
+# CatPlay Plus Web Config · Beta 1
 
 **No login or password.** Anyone with network access to this service can change both settings or restart the dongle. Use a trusted Wi-Fi network, keep the service off shared networks and never forward the port. Use only while parked. HTTPS protects the connection. Host, Origin and custom-header checks limit browser requests but do not authenticate users.
 
