@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CatPlay · Aurora Edition</title>
+<style>
+:root{color-scheme:light dark;font:17px/1.5 system-ui,sans-serif}
+body{max-width:32rem;margin:3rem auto;padding:0 1.2rem}
+h1{font-size:1.45rem;margin:0}
+small{opacity:.8}
+aside{margin:1.7rem 0;padding:.3rem 0 .3rem 1rem;border-left:4px solid #df9328}
+fieldset{border:0;padding:0;margin:0}
+label,footer{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;padding:1rem 0}
+label{border-bottom:1px solid #8886}
+button,select,input{font:inherit;border:1px solid #8889;border-radius:.55rem;padding:.6rem .8rem}
+input{width:4rem;text-align:right}
+button{cursor:pointer}button:disabled{opacity:.55;cursor:default}
+#save{background:#175fb8;color:white}
+</style>
+<main>
+<h1>CatPlay · Aurora Edition</h1>
+<small>1.0 Beta 1 · LY6238</small>
+<aside><strong>No password required.</strong> Anyone who can reach this page can change settings and restart the device. Use a trusted network while parked.</aside>
+<fieldset disabled id="panel">
+<label>Startup delay <span><input id="delay" type="number" min="0" max="120" step="1" required> s</span></label>
+<label>Wi-Fi channel
+<select id="channel"><option value="default">Device default</option><option>36</option><option>48</option><option>149</option><option>161</option></select>
+</label>
+<p><small>Delay range is 0–120 seconds. Choose a channel supported by your phone and permitted in your region. An incompatible channel may require USB recovery.</small></p>
+<footer><button id="restart">Restart</button><button id="save" disabled>Save &amp; reboot</button></footer>
+</fieldset>
+<p id="message" role="status">Loading settings…</p>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const delay=el('delay'), channel=el('channel'), panel=el('panel'), save=el('save');
+const say=text=>el('message').textContent=text;
+const values=()=>[delay.value,channel.value].join(',');
+let initial;
+async function request(path){
+ const headers={'X-Web-Config':'1'};
+ if(path==='save') headers['X-Settings']=values();
+ const response=await fetch('/'+path,{method:'POST',headers,cache:'no-store'});
+ if(!response.ok) throw Error();
+ return response.text();
+}
+panel.oninput=()=>save.disabled=!delay.checkValidity()||values()===initial;
+async function restart(write){
+ if(write&&!delay.reportValidity())return;
+ const action=write?'Save changes and reboot?':'Restart without saving changes?';
+ if(!confirm(action+' CarPlay will disconnect.'))return;
+ panel.disabled=true;
+ try{await request(write?'save':'reboot');say('Restart requested. Reconnect to Wi-Fi after the startup delay and reload this page.')}
+ catch{say('Could not confirm restart. Reconnect and reload to check the settings.')}
+}
+save.onclick=()=>restart(true);
+el('restart').onclick=()=>restart(false);
+request('status').then(data=>{
+ const fields=data.split(',');
+ delay.value=fields[0];channel.value=fields[1];
+ if(fields.length!==2||!delay.checkValidity()||!channel.value)throw Error();
+ initial=values();panel.disabled=false;say('');
+}).catch(()=>say('Settings unavailable. Check the firmware and configuration, then reload.'));
+</script>
+</html>
