@@ -623,29 +623,6 @@ impl CarManager {
             self.modes.on_peer_change_modes_start(cm);
         }
 
-        #[derive(PartialEq, Eq)]
-        enum ProxyType {
-            None,
-            Proxy,
-            ProxyFastAck,
-        }
-
-        pub fn proxy_type(cmd: &Command) -> ProxyType {
-            match cmd.get_type() {
-                CommandType::ChangeModes
-                | CommandType::ForceKeyFrame // TODO
-                | CommandType::RequestSiri
-                | CommandType::RequestUI
-                | CommandType::SetNightMode
-                | CommandType::SetLimitedUI
-                | CommandType::ChangeMapZoomLevel => ProxyType::Proxy,
-                // Some cars won't queue more than one HID command at a time, and waiting for iPhone's response
-                // generates too much latency.
-                CommandType::HidSendReport => ProxyType::ProxyFastAck,
-                _ => ProxyType::None,
-            }
-        }
-
         let proxy = proxy_type(cmd.command());
 
         match proxy {
@@ -744,6 +721,30 @@ impl Drop for CarManager {
     }
 }
 
+#[derive(PartialEq, Eq)]
+enum ProxyType {
+    None,
+    Proxy,
+    ProxyFastAck,
+}
+
+fn proxy_type(cmd: &Command) -> ProxyType {
+    match cmd.get_type() {
+        CommandType::ChangeModes
+        | CommandType::ForceKeyFrame // TODO
+        | CommandType::RequestSiri
+        | CommandType::RequestUI
+        | CommandType::ShowUI
+        | CommandType::SetNightMode
+        | CommandType::SetLimitedUI
+        | CommandType::ChangeMapZoomLevel => ProxyType::Proxy,
+        // Some cars won't queue more than one HID command at a time, and waiting for iPhone's response
+        // generates too much latency.
+        CommandType::HidSendReport => ProxyType::ProxyFastAck,
+        _ => ProxyType::None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -759,6 +760,15 @@ mod tests {
 
     const MAIN_UUID: &str = "e5f7a68d-7b0f-4305-984b-974f677a150b";
     const CLUSTER_UUID: &str = "b7e6c5a0-2222-4000-8000-000000000002";
+
+    #[test]
+    fn forwards_cluster_show_ui_to_iphone() {
+        let command = Command::ShowUI(catplay_carplay::msg::CommandShowUI {
+            uuid: CLUSTER_UUID.into(),
+            url: Some("maps:/car/instrumentcluster?showCompass=user&showETA=user&showSpeedLimit=no".into()),
+        });
+        assert!(matches!(proxy_type(&command), ProxyType::Proxy));
+    }
 
     fn display(uuid: &str) -> Display {
         Display {
