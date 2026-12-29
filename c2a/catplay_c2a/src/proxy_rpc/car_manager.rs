@@ -5,7 +5,10 @@ use catplay_carplay::{
     clock::{MediaClockBox, NtpU64},
     events::CommandPending,
     modes::{ChangeModesResponse, ResourceTransferPriority},
-    msg::{Command, CommandType, ControllerFeature, Display, HidDevice, InfoMessageResponse},
+    msg::{
+        AudioFormat, AudioFormatStruct, AudioType, Command, CommandType, ControllerFeature, Display, HidDevice, InfoMessageResponse,
+        StreamType,
+    },
     rtsp_frame::{HttpStatus, RtspError, RtspResponse, RtspResult},
     screen::tx::ScreenTransmitProxy,
     video::Pts,
@@ -31,6 +34,15 @@ use crate::{
 };
 
 use super::audio_info::filter_audio_sample_rates;
+
+fn alert_requires_stereo(formats: &[AudioFormatStruct]) -> bool {
+    let output = formats
+        .iter()
+        .filter(|f| f.stream_type == StreamType::MainAudio && f.audio_type == Some(AudioType::Alert))
+        .filter_map(|f| f.audio_output_formats)
+        .fold(AudioFormat::empty(), |all, f| all | f);
+    output.contains(AudioFormat::PCM_48000_STEREO) && !output.contains(AudioFormat::PCM_48000_MONO)
+}
 
 pub struct CarManager {
     // TODO dont wrap the ref with TeardownGuard...
@@ -420,7 +432,12 @@ impl CarManager {
                 response,
             } => {
                 let tx = self.car_state.clone();
-                let fut = AudioProxyUtil::open_audio(tx, latency, stream_type, audio_type, audio_format, pcm_format, duplex);
+                let alert_stereo = !duplex
+                    && stream_type == StreamType::MainAudio
+                    && audio_type == AudioType::Alert
+                    && AudioFormat::try_from(pcm_format).ok() == Some(AudioFormat::PCM_48000_MONO)
+                    && alert_requires_stereo(&tx.info_cached().audio_formats);
+                let fut = AudioProxyUtil::open_audio(tx, latency, stream_type, audio_type, audio_format, pcm_format, duplex, alert_stereo);
                 self.tx_queue.push_back(
                     async move {
                         // Audio setup may fail, but don't treat it as full sanity error - let iPhone decide what it wants to do next
@@ -747,6 +764,23 @@ impl Drop for CarManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_upmix_when_alert_requires_48k_stereo() {
+        let mut alert = AudioFormatStruct {
+            stream_type: StreamType::MainAudio,
+            audio_type: Some(AudioType::Alert),
+            audio_input_formats: None,
+            audio_output_formats: Some(AudioFormat::PCM_44100_STEREO | AudioFormat::PCM_48000_STEREO),
+        };
+        assert!(alert_requires_stereo(std::slice::from_ref(&alert)));
+        let mut mono = alert.clone();
+        mono.audio_output_formats = Some(AudioFormat::PCM_48000_MONO);
+        assert!(!alert_requires_stereo(&[alert.clone(), mono]));
+        alert.audio_type = Some(AudioType::Media);
+        assert!(!alert_requires_stereo(&[alert]));
+        assert!(!alert_requires_stereo(&[]));
+    }
 
     /// Subset of the features offered by the iPhone in the logs of issue #40.
     const IPHONE_OFFERED: [ControllerFeature; 5] = [
