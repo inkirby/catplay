@@ -21,16 +21,21 @@ impl AudioProxyUtil {
         audio_format: AudioFormat,
         pcm_format: AudioStreamBasicDescription,
         duplex: bool,
+        alert_stereo: bool,
     ) -> RtspResult<(AudioPlayerBox<i16>, Option<AudioRecorderBox<i16>>)> {
         debug!(
             "Starting stream {stream_type:?} with {audio_format:?}; mapped pcm is {:?}",
             AudioFormat::try_from(pcm_format)
         );
-        let audio_format = AudioFormat::try_from(pcm_format).map_err(|_| RtspError::Unknown)?;
+        let audio_format = if alert_stereo {
+            AudioFormat::PCM_48000_STEREO
+        } else {
+            AudioFormat::try_from(pcm_format).map_err(|_| RtspError::Unknown)?
+        };
 
         // Open a proxy audio stream towards the car
 
-        let audio_pair = PcmProxyPlayer::pair();
+        let audio_pair = PcmProxyPlayer::pair(alert_stereo);
         let mut mic_player = None;
         let mut pending_mic = None;
 
@@ -38,7 +43,7 @@ impl AudioProxyUtil {
             // If audio type is Telephony or SpeechRecognition, open a duplex stream with a microphone too
             // in such case, `open_microphone` will follow `open_audio` (that order is a small implementation detail)
             // and we will have an instance of AudioRecorder to return as a microphone proxy
-            let p = PcmProxyPlayer::pair();
+            let p = PcmProxyPlayer::pair(false);
             pending_mic.replace(Box::new(p.1) as _);
             mic_player.replace(Box::new(p.0) as _);
         }

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use catplay_carplay::{
     audio::{
         AudioPlayer, AudioPlayerEvent, AudioRecorder, AudioRecorderControl, AudioRecorderEvent, AudioStreamBasicDescription, RingConsumer,
-        RingProducer,
+        RingProducer, RingSegment,
     },
     carplay_tx::TeardownGuard,
     msg::StreamType,
@@ -19,6 +19,31 @@ struct ProxyState {
     playing: bool,
     recorder_ready: bool,
     stopped: bool,
+    alert_stereo: bool,
+}
+
+fn transfer_stereo(destination: &mut RingProducer<i16>, source: &mut RingConsumer<i16>) -> usize {
+    let stats = destination.stat();
+    let available = stats.capacity.saturating_sub(stats.readable) / 2;
+    let mut transferred = 0;
+    let mut expanded = [0i16; 512];
+    for segment in source.iter_segments(available, false) {
+        let len = segment.len();
+        match segment {
+            RingSegment::Data(samples) => {
+                for chunk in samples.chunks(expanded.len() / 2) {
+                    for (pair, sample) in expanded.chunks_exact_mut(2).zip(chunk) {
+                        pair.fill(*sample);
+                    }
+                    destination.write(&expanded[..chunk.len() * 2]);
+                }
+            }
+            RingSegment::Gap(n) | RingSegment::Overflow(n) => destination.advance_timeline(n * 2),
+            RingSegment::Underflow(_) => unreachable!("underflow emission is disabled"),
+        }
+        transferred += len;
+    }
+    transferred
 }
 
 #[derive(Default)]
@@ -53,11 +78,16 @@ impl ProxyShared {
             control,
             playing,
             recorder_ready,
+            alert_stereo,
             ..
         } = &mut *state;
         if let (Some(source), Some(destination), Some(control)) = (source, destination, control) {
             if *playing && *recorder_ready {
-                let transferred = destination.transfer_from(source);
+                let transferred = if *alert_stereo {
+                    transfer_stereo(destination, source)
+                } else {
+                    destination.transfer_from(source)
+                };
                 if transferred > 0 {
                     control.added_data_to_ring();
                 }
@@ -79,8 +109,14 @@ pub struct PcmProxyPlayer {
 }
 
 impl PcmProxyPlayer {
-    pub fn pair() -> (PcmProxyPlayer, PcmProxyRecorder) {
-        let shared = Arc::new(ProxyShared::default());
+    pub fn pair(alert_stereo: bool) -> (PcmProxyPlayer, PcmProxyRecorder) {
+        let shared = Arc::new(ProxyShared {
+            state: Mutex::new(ProxyState {
+                alert_stereo,
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
         let worker = shared.clone();
         let task = tokio::spawn(async move {
             loop {
@@ -221,10 +257,29 @@ mod tests {
         .unwrap();
     }
 
+    #[test]
+    fn stereo_transfer_preserves_gaps_and_waits_for_whole_frames() {
+        let (mut input, mut source) = RingBuffer::<i16>::spsc(8);
+        let (mut destination, output) = RingBuffer::spsc(8);
+        let capacity = destination.capacity();
+        input.advance_timeline(2);
+        input.write(&[17, -23]);
+        destination.write(&vec![0; capacity - 3]);
+
+        assert_eq!(transfer_stereo(&mut destination, &mut source), 1);
+        assert_eq!(transfer_stereo(&mut destination, &mut source), 0);
+        output.read_commit(capacity - 3);
+        assert_eq!(transfer_stereo(&mut destination, &mut source), 3);
+        let mut segments = output.iter_segments(usize::MAX, false);
+        assert_eq!(segments.next(), Some(RingSegment::Gap(4)));
+        assert_eq!(segments.next(), Some(RingSegment::Data(&[17, 17, -23, -23][..])));
+        assert_eq!(segments.next(), None);
+    }
+
     #[tokio::test]
     async fn unequal_rings_refill_on_drain_without_new_player_data() {
         for recorder_first in [false, true] {
-            let (mut player, mut recorder) = PcmProxyPlayer::pair();
+            let (mut player, mut recorder) = PcmProxyPlayer::pair(false);
             let (mut input, source) = RingBuffer::spsc(8192);
             let (mut destination, mut output) = RingBuffer::spsc(8);
             let capacity = destination.capacity();
@@ -278,7 +333,7 @@ mod tests {
 
     #[tokio::test]
     async fn missing_timeline_survives_many_partial_transfers() {
-        let (mut player, mut recorder) = PcmProxyPlayer::pair();
+        let (mut player, mut recorder) = PcmProxyPlayer::pair(false);
         let (mut input, source) = RingBuffer::<i16>::spsc(8192);
         let capacity = input.capacity();
         input.advance_timeline(capacity + 32);
@@ -314,7 +369,7 @@ mod tests {
 
     #[tokio::test]
     async fn pause_retains_rings_resume_refills_and_stop_is_terminal() {
-        let (mut player, mut recorder) = PcmProxyPlayer::pair();
+        let (mut player, mut recorder) = PcmProxyPlayer::pair(false);
         let (mut input, source) = RingBuffer::spsc(8192);
         let (mut destination, mut output) = RingBuffer::spsc(8);
         let capacity = destination.capacity();
