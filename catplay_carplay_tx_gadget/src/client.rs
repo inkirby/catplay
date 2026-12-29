@@ -7,8 +7,8 @@ use std::{
 use catplay_bonjour::BonjourEntry;
 use catplay_carplay::{
     carplay_tx::{
-        AirPlayTransmitterBootstrap, AirPlayTransmitterBootstrapError, AirPlayTransmitterBootstrapResult, AirPlayTransmitterProxy,
-        AirPlayTransmitterProxyRef, AirPlayTransmitterSessionError, TeardownGuard,
+        AirPlayTransmitterBootstrap, AirPlayTransmitterBootstrapError, AirPlayTransmitterBootstrapResult, AirPlayTransmitterImpl,
+        AirPlayTransmitterProxy, AirPlayTransmitterProxyRef, AirPlayTransmitterSessionError, TeardownGuard,
     },
     common::AirPlayBonjourEntry,
     ctrl::CarPlayCtrlServer,
@@ -28,6 +28,7 @@ use crate::carplay_client_session::CarPlayClientSession;
 /// CarPlay transmitter (iPhone)
 pub struct CarPlayUsbClientGadget {
     g: Reconciler<CarPlayPhoneGadget>,
+    manufacturer: Arc<Mutex<String>>,
     // Bonjour ID (preferably mac address)
     bonjour_id: String,
     homekit: HomekitStorageRef,
@@ -55,10 +56,15 @@ impl CarPlayUsbClientGadget {
         homekit: HomekitStorageRef,
         pinned: bool,
     ) -> GadgetResult<Reconciler<Self>> {
-        let g = CarPlayPhoneGadget::new_with_csm(udc, iphone_instance, pinned, || CarPlayClientSession::default())?;
+        let manufacturer = Arc::new(Mutex::new(String::new()));
+        let session_manufacturer = manufacturer.clone();
+        let g = CarPlayPhoneGadget::new_with_csm(udc, iphone_instance, pinned, move || {
+            CarPlayClientSession::new(session_manufacturer.clone())
+        })?;
         Ok(Reconciler::new(
             Self {
                 g,
+                manufacturer,
                 homekit,
                 bonjour_id: bonjour_id.into(),
                 last_session_id: None,
@@ -95,8 +101,15 @@ impl CarPlayUsbClientGadget {
             remote_homekit_id: invite.data.pi,
         };
 
+        let manufacturer = self.manufacturer.lock().unwrap().clone();
         self.pending_connect
-            .replace(LazyAsync::new(move || AirPlayTransmitterProxy::connect(bootstrap)));
+            .replace(LazyAsync::new(move || async move {
+                let mut transmitter = AirPlayTransmitterImpl::connect(bootstrap).await?;
+                if let Some(info) = &mut transmitter.raw_streams().info {
+                    info.apply_iap2_manufacturer(&manufacturer);
+                }
+                Ok(AirPlayTransmitterProxy::new(transmitter))
+            }));
         Ok(())
     }
 }

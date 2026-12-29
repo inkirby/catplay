@@ -1,3 +1,4 @@
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use async_trait::async_trait;
@@ -18,6 +19,7 @@ use log::{debug, warn};
 #[derive(Default)]
 pub struct CarPlayClientSession {
     id: IdentificationInformation,
+    manufacturer: Arc<Mutex<String>>,
     rejected_start_session: bool,
     start: Option<Instant>,
     artwork_tx: Option<u8>,
@@ -33,6 +35,14 @@ fn rejected_ids(declared: &[u16], unsupported: &[u16]) -> Option<CsmPacked<u16>>
 }
 
 impl CarPlayClientSession {
+    pub(crate) fn new(manufacturer: Arc<Mutex<String>>) -> Self {
+        manufacturer.lock().unwrap().clear();
+        Self {
+            manufacturer,
+            ..Default::default()
+        }
+    }
+
     pub fn send(&mut self, packet: &dyn AsCsmPacket, handle: &CsmClientHandleRef) -> CsmSessionResult<()> {
         warn!(
             "<- Outgoing packet @ {:?}: {:?}",
@@ -729,6 +739,10 @@ impl CsmSession for CarPlayClientSession {
 
             self.rejected_start_session = false;
             self.id = id.clone();
+            self.manufacturer
+                .lock()
+                .unwrap()
+                .clone_from(&id.manufacturer);
             self.send(&IdentificationAccepted::default(), &_handle)?;
             self.send(&RequestAuthenticationCertificate::default(), &_handle)?;
 
@@ -973,7 +987,6 @@ mod legacy_tests {
     use super::*;
     use catplay_iap2_client::{CsmClientHandle, CsmRemote, CsmSessionStatus};
     use catplay_lingo::link_layer::LinkLayer as LingoLinkLayer;
-    use std::sync::{Arc, Mutex};
 
     struct Handle {
         downgrade: bool,
@@ -1093,6 +1106,7 @@ mod legacy_tests {
 
     fn identify(session: &mut CarPlayClientSession, handle: &Arc<Handle>, tx: &[u16], rx: &[u16]) -> CsmSessionResult<()> {
         let id = IdentificationInformation {
+            manufacturer: "Test OEM".into(),
             messages_sent_by_accessory: tx.into(),
             messages_received_from_device: rx.into(),
             ..Default::default()
@@ -1107,6 +1121,7 @@ mod legacy_tests {
         identify(&mut session, &handle, &[0x4301, 0x4303], &[0x4302, 0x4300]).unwrap();
         assert_eq!(*handle.csm_count.lock().unwrap(), 1);
         assert!(!session.id.wants_tx(0x4301));
+        assert!(session.manufacturer.lock().unwrap().is_empty());
         assert_eq!(
             &handle.identification.lock().unwrap()[0][4..],
             &[0x1d, 3, 0, 6, 0, 6, 0x43, 1, 0, 6, 0, 7, 0x43, 0]
@@ -1114,9 +1129,12 @@ mod legacy_tests {
 
         identify(&mut session, &handle, &[0x4303], &[0x4302]).unwrap();
         assert!(session.id.wants_tx(0x4303));
+        assert_eq!(*session.manufacturer.lock().unwrap(), "Test OEM");
         let replies = handle.identification.lock().unwrap();
         assert_eq!(&replies[1][4..], &[0x1d, 2]);
         assert_eq!(&replies[2][4..], &[0xaa, 0]);
+        let next = CarPlayClientSession::new(session.manufacturer.clone());
+        assert!(next.manufacturer.lock().unwrap().is_empty());
     }
 
     #[test]

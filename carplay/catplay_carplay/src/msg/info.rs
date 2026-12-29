@@ -53,6 +53,7 @@ plist_struct! {
         pub limited_ui_elements: Vec<LimitedUIElement>,
         #[plist(rename = "limitedUI", default)]
         pub limited_ui: FlexBool,
+        #[plist(default)]
         pub manufacturer: String,
         pub model: String,
         pub modes: ChangeModes,
@@ -79,6 +80,14 @@ plist_struct! {
         // Modern CarPlay
         pub hevc_info: Option<HevcInfo>
         // pub vehicle_information: VehicleInformation,
+    }
+}
+
+impl InfoMessageResponse {
+    pub fn apply_iap2_manufacturer(&mut self, manufacturer: &str) {
+        if self.manufacturer.is_empty() {
+            self.manufacturer.push_str(manufacturer);
+        }
     }
 }
 
@@ -157,6 +166,9 @@ plist_struct! {
         /// Index into `view_areas` of the view area that is active when the session starts.
         pub initial_view_area: Option<u64>,
         pub view_areas: Option<Vec<ViewArea>>,
+        pub adjacent_view_areas: Option<Vec<u32>>,
+        // Forward stream dictionaries unchanged, including unrecognized layout keys.
+        pub initial_video_streams: Option<Vec<catplay_plist::Dictionary>>,
         /// Set when the display has more than one view area to switch between.
         pub view_area_transition_control: Option<FlexBool>,
         pub corner_masks: Option<FlexBool>,
