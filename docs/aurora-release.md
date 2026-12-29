@@ -22,13 +22,8 @@ Connect to the dongle's Wi-Fi and open https://192.168.50.2:8443 to adjust start
 
 ## Known issues
 
-### Now Playing metadata
-
-The vehicle’s media display may show a blank title or artist and a stopped playback state while music is playing. Use the CarPlay screen for track information. Play, pause and skip controls can still work independently.
-
-### Call state and steering-wheel controls
-
-The vehicle may not show an incoming or active call. Steering-wheel buttons may fail to answer or end calls. Use the CarPlay call controls when available. If the incoming call banner is missing, tap the green clock in CarPlay to open the call screen. The stereo alert fix addresses ringtone audio only.
+- **Now Playing metadata** — The car may show missing track details or an incorrect playback status. Check CarPlay for both.
+- **Call state and steering-wheel controls** — The car may not show calls or let you answer or hang up from the wheel. Use CarPlay’s call controls or tap the green clock if the banner is missing.
 
 ## Feedback
 
