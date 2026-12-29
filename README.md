@@ -1,3 +1,30 @@
+# CatPlay · Aurora compatibility
+
+This fork tracks three independent changes for cars using Aurora and Sensus. Each branch starts from the same [upstream CatPlay](https://github.com/catplay-labs/catplay) revision, `e1cf6b0`. The default branch contains the overview and ignore rules. To test a change, check out its branch.
+
+| Branch | Change | Regression coverage |
+| --- | --- | --- |
+| [pr/airplay-manufacturer](https://github.com/inkirby/catplay/tree/pr/airplay-manufacturer) | Fall back to the iAP2 manufacturer when AirPlay omits it and preserve display metadata. | Sanitized Aurora and Sensus fixtures, manufacturer state across sessions |
+| [pr/cluster-show-ui](https://github.com/inkirby/catplay/tree/pr/cluster-show-ui) | Forward the instrument cluster's showUI request to the iPhone. | Routing of a cluster map request |
+| [pr/alert-stereo](https://github.com/inkirby/catplay/tree/pr/alert-stereo) | Duplicate decoded 48 kHz mono alerts for vehicles that require stereo alert output. | Format selection and stereo sample transfer |
+
+## Testing the changes
+
+Run the commands for the selected branch on Linux with the project build dependencies installed.
+
+```sh
+# pr/airplay-manufacturer
+cargo test --locked -p catplay_carplay --test volvo_info
+cargo test --locked -p catplay_carplay_tx_gadget --lib
+
+# pr/cluster-show-ui or pr/alert-stereo
+cargo test --locked -p catplay_c2a --no-default-features --lib
+```
+
+These checks cover software behavior. The isolated branches still need in-vehicle validation. The upstream documentation follows.
+
+---
+
 <img src="./c2a/catplay_c2a/assets/logo_hires.png" width="300">
 
 ## CatPlay

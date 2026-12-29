@@ -1,2 +1,22 @@
 /target
 */target
+
+# Local device data and firmware artifacts
+/.codex-tmp/
+/private-backups/
+/catplay-log/
+/builds/
+*.log
+*.pcap
+*.pcapng
+*.c2aota
+*.c2aflash
+*.fitImage
+*.erofs
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+.env
+.env.local
