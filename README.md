@@ -1,4 +1,12 @@
-# CatPlay · Aurora compatibility
+# CatPlay Plus
+
+[CatPlay Plus 1.0 Beta 1](https://github.com/inkirby/catplay/tree/aurora-release) combines the three changes below with navigation audio fixes and a web interface for startup delay, Wi-Fi channel and restart.
+
+**Beta 1 targets only the Carlinkit Mini Ultra 3 LY6238 with V821B, AIC8800D80 and 16 MiB SPI NOR running CatPlay.** Web Config has no login. Anyone who can reach it can change settings or reboot the dongle.
+
+[Release notes and known issues](https://github.com/inkirby/catplay/blob/aurora-release/docs/aurora-release.md) · [Hardware requirements](https://github.com/inkirby/catplay/blob/aurora-release/docs/aurora-hardware.md) · [Flash and recovery guide](https://github.com/inkirby/catplay/blob/aurora-release/docs/aurora-flash-recovery.md)
+
+## Individual compatibility changes
 
 This fork tracks three independent changes for cars using Aurora and Sensus. Each branch starts from the same [upstream CatPlay](https://github.com/catplay-labs/catplay) revision, `e1cf6b0`. The default branch contains the overview and ignore rules. To test a change, check out its branch.
 
