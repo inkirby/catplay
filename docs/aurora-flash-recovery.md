@@ -1,6 +1,6 @@
 # Flash and recover CatPlay Plus 1.0 Beta 1 on macOS
 
-**Hardware validation pending.** This updates an existing CatPlay installation on a Carlinkit Mini Ultra 3 **LY6238, Allwinner V821B, AIC8800D80, 16 MiB SPI NOR**. Confirm all four details from the board and existing firmware. Stop if uncertain. Excludes factory firmware, V553, V851S3, AK3918AN and RTL8733BS.
+**Limited hardware testing.** This updates an existing CatPlay installation on a Carlinkit Mini Ultra 3 **LY6238, Allwinner V821B, AIC8800D80, 16 MiB SPI NOR**. Confirm all four details from the board and existing firmware. Stop if uncertain. Excludes factory firmware, V553, V851S3, AK3918AN and RTL8733BS.
 
 Only the kernel partition changes during installation. Pairing, settings and existing TLS credentials remain in persist. A failed write can prevent startup. **Before you begin, obtain a known-good kernel-only OTA and its trusted hashes for this exact device.** A full backup alone does not guarantee recovery. Read [Recovery](#recovery) first.
 
@@ -35,8 +35,8 @@ Use Python 3.12, pipx, libusb and the complete matching `v821b-aic8800d80` tools
 umask 077
 TOOLS="$HOME/Downloads/v821b-aic8800d80/tools"
 OTA="$PWD/v821b-aic8800d80-plus.1.0-beta.1.c2aota"
-OTA_SHA=7430bff19e427029b1a81e5f6cfcf03eb6bb5ea9407c15885a8251ca5850f0b9
-KERNEL_SHA=e6f45ac0a8639890c68553480d1377333cf5e1fefb28148e7369196a5b3d311b
+OTA_SHA=98bebc7ae2c51f409072b563ef8e23bf3b41fd008d52fa8aa0ce941177e560bc
+KERNEL_SHA=12e802881709df88073c3be99cd5951f1ffe9f05ac0ceed3723e785606ebaacb
 plus_sha() { shasum -a 256 "$1" | awk '{print $1}'; }
 plus_check_build() { [[ -f "$OTA" && "$(plus_sha "$OTA")" == "$OTA_SHA" ]]; }
 shasum -a 256 -c SHA256SUMS && plus_check_build && echo "Beta OTA OK"
